@@ -1,0 +1,39 @@
+name: Extension checks
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Test the packaged extension against an offline form
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.55.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium --no-shell
+          cp tests/browser.mjs "$RUNNER_TEMP/browser/browser.mjs"
+          node "$RUNNER_TEMP/browser/browser.mjs"
+      - name: Check the release tag against the built manifest
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node -e "if ('v' + require('./dist/manifest.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PromptGuard
+          path: dist/
+          if-no-files-found: error
