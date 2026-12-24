@@ -26,10 +26,32 @@ try {
   });
   context.setDefaultTimeout(10000);
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
-  await worker.evaluate(() => chrome.storage.sync.set({
-    pg_settings: { genericAdapterSites: ['127.0.0.1'] },
-  }));
+  // The worker can appear before its Chrome APIs are ready. Configure the
+  // generic adapter through the same message interface used by the popup.
+  const popup = await context.newPage();
+  const id = new URL(worker.url()).hostname;
+  await popup.goto('chrome-extension://' + id + '/' + manifest.action.default_popup);
+  await popup.waitForFunction(async () => {
+    const stored = await chrome.storage.sync.get('pg_settings');
+    return Boolean(stored.pg_settings);
+  });
+  const ready = await popup.evaluate(async () => {
+    const response = await chrome.runtime.sendMessage({
+      type: 'SET_SETTINGS', payload: { genericAdapterSites: ['127.0.0.1'] },
+    });
+    if (!response?.success) return false;
+    const status = await chrome.runtime.sendMessage({
+      type: 'GET_SITE_STATUS', payload: { url: 'http://127.0.0.1/' },
+    });
+    return status?.data?.isGeneric;
+  });
+  assert.equal(ready, true);
+  await popup.close();
   const page = await context.newPage();
+  page.on('pageerror', error => console.error(error.message));
+  page.on('console', msg => {
+    if (msg.type() === 'error') console.error(msg.text());
+  });
   await page.route('http://127.0.0.1/**', route => route.fulfill({
     contentType: 'text/html',
     body: '<textarea placeholder="Message"></textarea><button onclick="this.textContent=\'Sent\'">Send</button>',
