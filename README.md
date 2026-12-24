@@ -64,8 +64,10 @@ PromptGuard detects **19+ categories** organized across three operational groups
 
 ## 🛠️ Installation & Setup
 
-### Prerequisites
-* [Node.js](https://nodejs.org/) (v18 or higher)
+[Download the v1.0.0 release](https://github.com/knightrider-GH/Promptguard/releases/tag/v1.0.0) or build from the current source. For a release ZIP, extract it and select the directory containing `manifest.json` when loading the extension.
+
+### Prerequisites for a source build
+* [Node.js](https://nodejs.org/) (22.12 or newer)
 * npm
 
 ### Build from Source
@@ -75,7 +77,8 @@ git clone https://github.com/knightrider-GH/Promptguard.git
 cd Promptguard
 
 # Install dependencies
-npm install
+npm ci
+npm run typecheck
 
 # Run unit tests (65 tests)
 npm test
@@ -91,6 +94,12 @@ npm run build
 4. Select the `dist/` directory generated inside the `Promptguard` folder.
 
 ---
+
+## Automated checks
+
+[GitHub Actions](https://github.com/knightrider-GH/Promptguard/actions/workflows/ci.yml) runs type checks, unit tests and a production build. The [Chromium integration test](tests/browser.mjs) loads a copy of the build restricted to a local fixture. It checks the generic adapter on Enter and Send, cancellation with Escape, and normal submission of harmless text. This does not test live chat sites or their individual adapters.
+
+After a successful run, the **PromptGuard** artifact contains the unpacked extension. Check the build commit before using an artifact. The workflow checks version tags against the manifest.
 
 ## 🧪 Testing Prompts
 
